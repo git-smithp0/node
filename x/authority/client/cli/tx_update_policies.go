@@ -1,6 +1,9 @@
 package cli
 
 import (
+	"encoding/json"
+	"fmt"
+	"io/fs"
 	"os"
 
 	"github.com/cosmos/cosmos-sdk/client"
@@ -17,13 +20,8 @@ func CmdUpdatePolices() *cobra.Command {
 		Short: "Update the policies",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) (err error) {
-			// Read the policies from the file using os package and unmarshal it into the policies variable
-			var policies types.Policies
-			policiesBytes, err := os.ReadFile(args[0])
+			policies, err := ReadPoliciesFromFile(os.DirFS("."), args[0])
 			if err != nil {
-				return err
-			}
-			if err := policies.Unmarshal(policiesBytes); err != nil {
 				return err
 			}
 
@@ -42,4 +40,16 @@ func CmdUpdatePolices() *cobra.Command {
 	}
 	flags.AddTxFlagsToCmd(cmd)
 	return cmd
+}
+
+// ReadPoliciesFromFile read the policies from the file using os package and unmarshal it into the policies variable
+func ReadPoliciesFromFile(fsys fs.FS, filePath string) (types.Policies, error) {
+	var policies types.Policies
+	policiesBytes, err := fs.ReadFile(fsys, filePath)
+	if err != nil {
+		return policies, fmt.Errorf("failed to read file: %w", err)
+	}
+
+	err = json.Unmarshal(policiesBytes, &policies)
+	return policies, err
 }
