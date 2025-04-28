@@ -1,7 +1,6 @@
 package e2etests
 
 import (
-	"encoding/hex"
 	"math/big"
 
 	"github.com/ethereum/go-ethereum/accounts/abi/bind"
@@ -10,11 +9,11 @@ import (
 
 	"github.com/zeta-chain/node/e2e/runner"
 	"github.com/zeta-chain/node/e2e/utils"
-	"github.com/zeta-chain/node/pkg/contracts/sui"
+	"github.com/zeta-chain/node/testutil/sample"
 	crosschaintypes "github.com/zeta-chain/node/x/crosschain/types"
 )
 
-// TestSuiWithdrawAndCallRevertWithCall executes withdraw and call on zevm gateway.
+// TestSuiWithdrawAndCallRevertWithCall executes withdrawAndCall on zevm gateway with SUI token.
 // The outbound is rejected by the connected module due to invalid payload (invalid address),
 // and 'onRevert' is called instead to handle the revert.
 func TestSuiWithdrawAndCallRevertWithCall(r *runner.E2ERunner, args []string) {
@@ -25,20 +24,10 @@ func TestSuiWithdrawAndCallRevertWithCall(r *runner.E2ERunner, args []string) {
 	targetPackageID := r.SuiExample.PackageID.String()
 	amount := utils.ParseBigInt(r, args[0])
 
-	// Given example contract on_call function arguments
-	argumentTypes := []string{
-		r.SuiExample.TokenType.String(),
-	}
-	objects := []string{
-		r.SuiExample.GlobalConfigID.String(),
-		r.SuiExample.PoolID.String(),
-		r.SuiExample.PartnerID.String(),
-		r.SuiExample.ClockID.String(),
-	}
-
-	// define an invalid address to cause 'on_call' failure
-	invalidAddress := "8f569597ebca884b784d32678a6f"
-	message, err := hex.DecodeString(invalidAddress)
+	// create the payload for 'on_call' with invalid address
+	// taking the first 10 letters to form an invalid address
+	invalidAddress := sample.SuiAddress(r)[:10]
+	payloadOnCall, err := r.SuiCreateExampleWACPayload(invalidAddress)
 	require.NoError(r, err)
 
 	// given ZEVM revert address (the dApp)
@@ -49,9 +38,6 @@ func TestSuiWithdrawAndCallRevertWithCall(r *runner.E2ERunner, args []string) {
 	// given random payload for 'onRevert'
 	payloadOnRevert := randomPayload(r)
 	r.AssertTestDAppEVMCalled(false, payloadOnRevert, amount)
-
-	// create the payload for 'on_call'
-	payloadOnCall := sui.NewCallPayload(argumentTypes, objects, message)
 
 	// ACT
 	// approve SUI ZRC20 token
